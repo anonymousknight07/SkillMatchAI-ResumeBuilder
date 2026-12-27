@@ -35,9 +35,6 @@ export const metadata: Metadata = {
   title: "SkillMatch — Resumes built for the job you want",
   description:
     "Build ATS-ready resumes with free, open-source AI: job-match scoring, bullet enhancer, cover letters, interview prep and beautiful templates.",
-  icons: {
-    icon: "/icons/favicon.ico",
-  },
 };
 
 export default function RootLayout({

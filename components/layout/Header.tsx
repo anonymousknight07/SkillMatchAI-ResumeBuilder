@@ -6,23 +6,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Menu, Plus, Search, X } from "lucide-react";
 import { openCommandMenu } from "@/components/command/store";
+import Logo from "@/components/common/Logo";
 import { cn } from "@/lib/utils";
-
-/** Line-drawn mark: a folded page with a fold arrow — SkillMatch's own logo. */
-export function LogoMark({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 28 28" fill="none" className={cn("size-7", className)} aria-hidden>
-      <path
-        d="M7 3.5h9.5L22 9v15.5H7z"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinejoin="round"
-      />
-      <path d="M16.5 3.5V9H22" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-      <path d="M10.5 18.5l3 3 5-6.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
 
 type MenuItem = { title: string; text: string; href: string; badge?: string };
 
@@ -114,8 +99,7 @@ const Header = ({ overlay = false, compact = false }: { overlay?: boolean; compa
     >
       <div ref={navRef} className="relative mx-auto flex max-w-[1440px] items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2" aria-label="SkillMatch home" onClick={() => setOpen(null)}>
-          <LogoMark />
-          <span className="text-[26px] font-normal leading-none tracking-[-0.03em]">SkillMatch</span>
+          <Logo light={light} />
         </Link>
 
         {/* Desktop menus */}

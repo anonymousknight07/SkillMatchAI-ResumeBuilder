@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next-nprogress-bar";
 import { ArrowRight, Plus } from "lucide-react";
-import { LogoMark } from "@/components/layout/Header";
+import Logo from "@/components/common/Logo";
 import { saveSignUpEmail } from "@/lib/signUpEmail";
 
 const COLUMNS = [
@@ -45,6 +45,9 @@ export default function Footer() {
       <div className="mx-auto max-w-[1440px] px-6 pt-16 lg:px-8">
         <div className="grid gap-12 lg:grid-cols-[1.2fr_2fr]">
           <div>
+            <Link href="/" className="mb-8 inline-flex" aria-label="SkillMatch home">
+              <Logo />
+            </Link>
             <p className="text-[24px] leading-snug tracking-[-0.02em]">
               Built for people moving their careers forward.
               <br />
@@ -106,9 +109,7 @@ export default function Footer() {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4 pb-8 text-[12px] text-slate-500">
-          <span className="flex items-center gap-2">
-            <LogoMark className="size-4" /> © {new Date().getFullYear()} SkillMatch. All rights reserved.
-          </span>
+          <span>© {new Date().getFullYear()} SkillMatch. All rights reserved.</span>
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1">
             <span className="size-1.5 rounded-full bg-sky-500" /> Open source · MIT licence
           </span>

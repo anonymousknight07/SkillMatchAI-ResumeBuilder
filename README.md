@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="public/brand/logo-dark.svg">
+  <img src="public/brand/logo.svg" alt="SkillMatch" height="56">
+</picture>
+
 # SkillMatch AI
 ![image](https://github.com/user-attachments/assets/579ee829-427e-4fa7-b61c-f6c4ac30cdd2)
 

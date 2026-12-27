@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import React from "react";
 import { Button } from "../ui/button";
+import Logo from "@/components/common/Logo";
 import Link from "next/link";
 import { useRouter } from "next-nprogress-bar";
 import { UserButton, useUser } from "@clerk/nextjs";
@@ -14,10 +14,7 @@ const TopBar = () => {
   return (
     <div className="flex w-full justify-between items-center py-3 px-5">
       <Link href="/" className="flex gap-2 items-center">
-        <Image src="/icons/logo.svg" alt="logo" width={58} height={58} />
-        <p className="text-4xl font-nunito font-extrabold text-slate-900">
-          Skill-Match AI Resume Builder
-        </p>
+        <Logo />
       </Link>
 
       {user ? (
