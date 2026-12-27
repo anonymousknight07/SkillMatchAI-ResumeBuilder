@@ -4,7 +4,8 @@
 </picture>
 
 # SkillMatch AI
-![image](https://github.com/user-attachments/assets/579ee829-427e-4fa7-b61c-f6c4ac30cdd2)
+<img width="1821" height="842" alt="image" src="https://github.com/user-attachments/assets/62f7b23d-ac60-465d-ab4d-ab11874ae864" />
+
 
 **The open-source resume builder that matches you to the job.**
 Write with AI, score your fit against any job description, fix weak spots and walk into the interview prepared, all powered by **free, open-weight models** (Llama, Qwen and others) that you can swap or run 100% locally with Ollama.
