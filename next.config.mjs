@@ -1,8 +1,11 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
     serverActions: {
-      bodySizeLimit: '4mb',
+      // Profile photos are sent as compressed data URLs.
+      bodySizeLimit: "4mb",
     },
-  };
-  
+  },
+};
+
 export default nextConfig;

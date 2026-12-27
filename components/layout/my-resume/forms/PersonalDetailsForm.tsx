@@ -1,262 +1,125 @@
 "use client";
 
+import React, { useRef, useState } from "react";
+import { ImagePlus, Loader2 } from "lucide-react";
 import { useFormContext } from "@/lib/context/FormProvider";
-import React, { useState } from "react";
-import { Input } from "../../../ui/input";
-import { Button } from "../../../ui/button";
-import { Loader2, Upload, X } from "lucide-react";
-import { updateResume } from "@/lib/actions/resume.actions";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/use-toast";
 import { compressImage } from "@/lib/utils/imageCompression";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { Field, FormCard } from "../FormParts";
 
-const PersonalDetailsForm = ({ params }: { params: { id: string } }) => {
-  const { formData, handleInputChange } = useFormContext();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isCompressing, setIsCompressing] = useState(false);
+const FIELDS = [
+  { name: "firstName", label: "First name", auto: "given-name" },
+  { name: "lastName", label: "Last name", auto: "family-name" },
+  { name: "jobTitle", label: "Job title", auto: "organization-title", wide: true, placeholder: "The role you want" },
+  { name: "email", label: "Email", auto: "email", type: "email" },
+  { name: "phone", label: "Phone", auto: "tel", type: "tel" },
+  { name: "address", label: "Location", auto: "off", wide: true, placeholder: "City, country" },
+];
+
+const PersonalDetailsForm = () => {
+  const { formData, handleInputChange, setFields } = useFormContext();
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      try {
-        setIsCompressing(true);
-        const compressedFile = await compressImage(file);
-        
+  const onPhoto = async (file?: File) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const small = await compressImage(file);
+      const url = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
-        reader.onloadend = () => {
-          handleInputChange({
-            target: {
-              name: "profilePhoto",
-              value: reader.result,
-            },
-          });
-        };
-        reader.readAsDataURL(compressedFile);
-      } catch (error) {
-        toast({
-          title: "Error processing image",
-          description: "Failed to process the image. Please try again.",
-          variant: "destructive",
-          className: "bg-white",
-        });
-      } finally {
-        setIsCompressing(false);
-      }
-    }
-  };
-
-  const removePhoto = () => {
-    handleInputChange({
-      target: {
-        name: "profilePhoto",
-        value: "",
-      },
-    });
-  };
-
-  const onSave = async (e: any) => {
-    e.preventDefault();
-
-    setIsLoading(true);
-
-    const updates = {
-      firstName: formData?.firstName,
-      lastName: formData?.lastName,
-      jobTitle: formData?.jobTitle,
-      address: formData?.address,
-      phone: formData?.phone,
-      email: formData?.email,
-      profilePhoto: formData?.profilePhoto,
-      photoPosition: formData?.photoPosition,
-    };
-
-    const result = await updateResume({
-      resumeId: params.id,
-      updates: updates,
-    });
-
-    if (result.success) {
-      toast({
-        title: "Information saved.",
-        description: "Personal details updated successfully.",
-        className: "bg-white",
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(small);
       });
-    } else {
+      setFields({ profilePhoto: url });
+    } catch {
       toast({
-        title: "Uh Oh! Something went wrong.",
-        description: result?.error,
+        title: "That image didn't work",
+        description: "Try a JPG or PNG file.",
         variant: "destructive",
-        className: "bg-white",
       });
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
     }
-
-    setIsLoading(false);
   };
+
+  const position = formData?.photoPosition || "right";
 
   return (
-    <div className="p-5 shadow-lg rounded-lg border-t-primary-700 border-t-4 bg-white">
-      <h2 className="text-lg font-semibold leading-none tracking-tight">
-        Personal Details
-      </h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Get Started with the basic information
-      </p>
-
-      <form onSubmit={onSave}>
-        <div className="grid grid-cols-2 mt-5 gap-3">
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              First Name:
-            </label>
-            <Input
-              name="firstName"
-              defaultValue={formData?.firstName}
-              required
-              onChange={handleInputChange}
-              className="no-focus"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              Last Name:
-            </label>
-            <Input
-              name="lastName"
-              required
-              onChange={handleInputChange}
-              defaultValue={formData?.lastName}
-              className="no-focus"
-            />
-          </div>
-          <div className="col-span-2 space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              Job Title:
-            </label>
-            <Input
-              name="jobTitle"
-              required
-              onChange={handleInputChange}
-              defaultValue={formData?.jobTitle}
-              className="no-focus"
-            />
-          </div>
-          <div className="col-span-2 space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              Address:
-            </label>
-            <Input
-              name="address"
-              required
-              defaultValue={formData?.address}
-              onChange={handleInputChange}
-              className="no-focus"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">Phone:</label>
-            <Input
-              name="phone"
-              required
-              defaultValue={formData?.phone}
-              onChange={handleInputChange}
-              className="no-focus"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">Email:</label>
-            <Input
-              name="email"
-              required
-              defaultValue={formData?.email}
-              onChange={handleInputChange}
-              className="no-focus"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              Profile Photo:
-            </label>
-            <div className="flex items-center gap-4">
-              <div className="relative flex-1">
-                <Input
-                  type="file"
-                  accept="image/*"
-                  onChange={handlePhotoUpload}
-                  className="no-focus"
-                  disabled={isCompressing}
-                />
-                {isCompressing && (
-                  <div className="absolute inset-0 bg-white/80 flex items-center justify-center">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  </div>
-                )}
-              </div>
-              {formData?.profilePhoto && (
-                <div className="relative">
-                  <img
-                    src={formData.profilePhoto}
-                    alt="Profile"
-                    className="w-16 h-16 rounded-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={removePhoto}
-                    className="absolute -top-2 -right-2 bg-red-500 rounded-full p-1 text-white hover:bg-red-600"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              )}
-            </div>
-            <p className="text-xs text-gray-500">Images will be automatically compressed for optimal performance</p>
-          </div>
-          <div className="space-y-2">
-            <label className="mt-2 text-slate-700 font-semibold">
-              Photo Position:
-            </label>
-            <Select
-              value={formData?.photoPosition || 'right'}
-              onValueChange={(value) =>
-                handleInputChange({
-                  target: { name: "photoPosition", value },
-                })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select position" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="left">Left</SelectItem>
-                <SelectItem value="center">Center</SelectItem>
-                <SelectItem value="right">Right</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-        <div className="mt-5 flex justify-end">
-          <Button
-            type="submit"
-            disabled={isLoading || isCompressing}
-            className="bg-primary-700 hover:bg-primary-800 text-white"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 size={20} className="animate-spin" /> &nbsp; Saving
-              </>
-            ) : (
-              "Save"
+    <FormCard title="Personal details" hint="How recruiters reach you. It appears at the top of your resume.">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {FIELDS.map((f) => (
+          <Field key={f.name} label={f.label} className={f.wide ? "sm:col-span-2" : ""}>
+            {(id) => (
+              <Input
+                id={id}
+                name={f.name}
+                type={f.type ?? "text"}
+                autoComplete={f.auto}
+                placeholder={f.placeholder}
+                value={formData?.[f.name] ?? ""}
+                onChange={handleInputChange}
+              />
             )}
-          </Button>
+          </Field>
+        ))}
+      </div>
+
+      <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-5">
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={busy}
+          aria-label={formData?.profilePhoto ? "Change photo" : "Add photo"}
+          className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-dashed border-slate-300 bg-slate-50 text-slate-400 transition-colors hover:border-slate-900 hover:text-slate-900"
+        >
+          {busy ? (
+            <Loader2 className="size-5 animate-spin" />
+          ) : formData?.profilePhoto ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={formData.profilePhoto} alt="" className="size-full object-cover" />
+          ) : (
+            <ImagePlus className="size-5" />
+          )}
+        </button>
+        <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onPhoto(e.target.files?.[0])} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-slate-700">Photo</p>
+          <p className="text-xs text-slate-500">Optional. Leave it out for jobs in the US, UK or Canada.</p>
         </div>
-      </form>
-    </div>
+        {formData?.profilePhoto && (
+          <div className="flex items-center gap-2">
+            {(formData?.template || "classic") === "classic" && (
+              <div role="group" aria-label="Photo position" className="flex rounded-full border border-slate-200 p-0.5">
+                {(["left", "center", "right"] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={position === p}
+                    onClick={() => setFields({ photoPosition: p })}
+                    className={cn(
+                      "rounded-full px-3 py-1 text-xs capitalize transition-colors",
+                      position === p ? "bg-slate-900 text-slate-50" : "text-slate-600 hover:text-slate-900"
+                    )}
+                  >
+                    {p}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Button type="button" size="sm" variant="ghost" onClick={() => setFields({ profilePhoto: "" })}>
+              Remove
+            </Button>
+          </div>
+        )}
+      </div>
+    </FormCard>
   );
 };
 

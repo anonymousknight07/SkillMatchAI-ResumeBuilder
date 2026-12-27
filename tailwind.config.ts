@@ -6,7 +6,7 @@ const config = {
     "./pages/**/*.{ts,tsx}",
     "./components/**/*.{ts,tsx}",
     "./app/**/*.{ts,tsx}",
-    "./src/**/*.{ts,tsx}",
+    "./lib/**/*.{ts,tsx}",
   ],
   prefix: "",
   theme: {
@@ -17,21 +17,72 @@ const config = {
         "2xl": "1400px",
       },
     },
+    borderRadius: {
+      none: "0",
+      sm: "0.25rem",
+      DEFAULT: "0.5rem",
+      md: "0.5rem",
+      lg: "0.75rem",
+      xl: "1rem",
+      "2xl": "1.25rem",
+      "3xl": "1.5rem",
+      full: "9999px",
+    },
     extend: {
       colors: {
-        primary: {
-          "50": "#eff6ff",
-          "100": "#dbeafe",
-          "200": "#bfdbfe",
-          "300": "#93c5fd",
-          "400": "#60a5fa",
-          "500": "#3b82f6",
-          "600": "#2563eb",
-          "700": "#1d4ed8",
-          "800": "#1e40af",
-          "900": "#1e3a8a",
-          "950": "#172554",
+        // Warm neutrals (replaces cool slate app-wide): cream canvas → near-black ink.
+        slate: {
+          "50": "#f7f6f3",
+          "100": "#efede8",
+          "200": "#e3e0d9",
+          "300": "#cfcac0",
+          "400": "#a8a196",
+          "500": "#7d776d",
+          "600": "#5e5951",
+          "700": "#45413b",
+          "800": "#2c2a26",
+          "900": "#1a1a19",
+          "950": "#0f0f0e",
         },
+        // Caramel / umber accent (replaces sky app-wide).
+        sky: {
+          "50": "#fbf6ef",
+          "100": "#f4e8d7",
+          "200": "#e8d0ae",
+          "300": "#d9b37f",
+          "400": "#c69256",
+          "500": "#b07a3d",
+          "600": "#946230",
+          "700": "#774e28",
+          "800": "#5c3d22",
+          "900": "#46301c",
+          "950": "#2a1c10",
+        },
+        cream: "#f7f6f3",
+        primary: {
+          "50": "#fbf6ef",
+          "100": "#f4e8d7",
+          "200": "#e8d0ae",
+          "300": "#d9b37f",
+          "400": "#c69256",
+          "500": "#b07a3d",
+          "600": "#946230",
+          "700": "#774e28",
+          "800": "#5c3d22",
+          "900": "#46301c",
+          "950": "#2a1c10",
+        },
+        ink: {
+          "950": "#000000",
+          "900": "#07080a",
+          "800": "#0d0f12",
+          "700": "#15181d",
+          "600": "#1f232a",
+        },
+        paper: "#f5f5f2",
+      },
+      transitionTimingFunction: {
+        soft: "cubic-bezier(0.2, 0.8, 0.2, 1)",
       },
       keyframes: {
         "accordion-down": {
@@ -42,6 +93,14 @@ const config = {
           from: { height: "var(--radix-accordion-content-height)" },
           to: { height: "0" },
         },
+        "fade-up": {
+          from: { opacity: "0", transform: "translateY(8px)" },
+          to: { opacity: "1", transform: "translateY(0)" },
+        },
+        "fade-in": {
+          from: { opacity: "0" },
+          to: { opacity: "1" },
+        },
         shimmer: {
           "100%": {
             transform: "translateX(100%)",
@@ -51,10 +110,18 @@ const config = {
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
+        "fade-up": "fade-up 0.4s ease-out both",
+        "fade-in": "fade-in 0.8s ease-out both",
       },
       fontFamily: {
-        inter: "var(--font-inter)",
+        inter: "var(--font-geist-sans)",
+        display: ["var(--font-geist-sans)", "Arial", "sans-serif"],
+        mono: ["var(--font-geist-mono)", "Consolas", "monospace"],
+        accent: ["var(--font-accent)", "Georgia", "serif"],
         nunito: "var(--font-nunito)",
+        "resume-sans": ["var(--font-inter)", "Arial", "sans-serif"],
+        "resume-serif": ["var(--font-serif)", "Georgia", "serif"],
+        "resume-mono": ["var(--font-mono)", "Consolas", "monospace"],
         body: [
           "Inter",
           "ui-sans-serif",

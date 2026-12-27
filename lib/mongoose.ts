@@ -9,9 +9,7 @@ export const connectToDB = async () => {
     throw new Error("MONGODB_URL is not defined in environment variables");
   }
 
-  if (isConnected) {
-    return console.log("Already connected to MongoDB");
-  }
+  if (isConnected) return;
 
   try {
     const options = {

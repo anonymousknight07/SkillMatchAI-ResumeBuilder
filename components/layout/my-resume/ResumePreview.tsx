@@ -1,43 +1,21 @@
+"use client";
+
 import { useFormContext } from "@/lib/context/FormProvider";
 import React from "react";
-import PersonalDetailsPreview from "./previews/PersonalDetailsPreview";
-import SkillsPreview from "./previews/SkillsPreview";
-import SummaryPreview from "./previews/SummaryPreview";
-import ExperiencePreview from "./previews/ExperiencePreview";
-import EducationalPreview from "./previews/EducationalPreview";
-import CustomSectionsPreview from "./previews/CustomSectionsPreview";
-import SocialProfilesPreview from "./previews/SocialProfilesPreview";
-import { themeColors } from "@/lib/utils";
+import ScaledResume from "@/components/resume/ScaledResume";
 
 const ResumePreview = () => {
-  const { formData } = useFormContext();
+  const { formData, isLoaded } = useFormContext();
 
-  if (Object.keys(formData || {}).length === 0) {
+  if (!isLoaded) {
     return (
       <div className="flex items-center justify-center">
-        <div className="w-[210mm] min-h-[297mm] rounded-sm shadow-lg skeleton" />
+        <div className="w-full max-w-[210mm] aspect-[210/297] rounded-sm skeleton" />
       </div>
     );
   }
 
-  return (
-    <div className="flex items-center justify-center">
-      <div
-        className="shadow-lg p-14 border-t-[20px] bg-white w-[210mm] min-h -[20px] print:shadow-none"
-        style={{
-          borderColor: formData?.themeColor || themeColors[0],
-        }}
-      >
-        <PersonalDetailsPreview />
-        <SummaryPreview />
-        {formData?.experience?.length > 0 && <ExperiencePreview />}
-        {formData?.education?.length > 0 && <EducationalPreview />}
-        {formData?.skills?.length > 0 && <SkillsPreview />}
-        {formData?.customSections?.length > 0 && <CustomSectionsPreview />}
-        {formData?.socialProfiles?.length > 0 && <SocialProfilesPreview />}
-      </div>
-    </div>
-  );
+  return <ScaledResume data={formData} />;
 };
 
 export default ResumePreview;

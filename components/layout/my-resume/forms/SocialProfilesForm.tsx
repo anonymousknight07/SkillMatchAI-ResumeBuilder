@@ -1,227 +1,79 @@
 "use client";
 
+import React from "react";
+import { Globe, Plus, X } from "lucide-react";
+import { platformIcons } from "@/components/resume/parts";
+import { SortableList } from "@/components/common/SortableList";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/use-toast";
-import { addSocialProfilesToResume } from "@/lib/actions/resume.actions";
-import { useFormContext } from "@/lib/context/FormProvider";
-import {
-  Github,
-  Linkedin,
-  Twitter,
-  Globe,
-  Loader2,
-  Minus,
-  Plus,
-  Code2,
-} from "lucide-react";
-import React, { useState } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useListField } from "@/lib/context/FormProvider";
+import { normalisePlatform } from "@/lib/resume/format";
+import { FormCard } from "../FormParts";
 
-const platformOptions = [
-  { value: "github", label: "GitHub", icon: Github },
-  { value: "linkedin", label: "LinkedIn", icon: Linkedin },
-  { value: "twitter", label: "Twitter", icon: Twitter },
-  { value: "leetcode", label: "LeetCode", icon: Code2 },
-  { value: "codechef", label: "CodeChef", icon: Code2 },
-  { value: "hackerrank", label: "HackerRank", icon: Code2 },
-  { value: "portfolio", label: "Portfolio", icon: Globe },
-];
+const PLATFORMS: Record<string, string> = {
+  linkedin: "LinkedIn",
+  github: "GitHub",
+  portfolio: "Website",
+  twitter: "X (Twitter)",
+  leetcode: "LeetCode",
+  codechef: "CodeChef",
+  hackerrank: "HackerRank",
+};
 
-const SocialProfilesForm = ({ params }: { params: { id: string } }) => {
-  const { formData, handleInputChange } = useFormContext();
-  const [isLoading, setIsLoading] = useState(false);
-  const [profilesList, setProfilesList] = useState(
-    formData?.socialProfiles?.length > 0
-      ? formData.socialProfiles
-      : [
-          {
-            platform: "",
-            url: "",
-          },
-        ]
-  );
-  const { toast } = useToast();
-
-  const handleChange = (index: number, name: string, value: any) => {
-    const newProfilesList = [...profilesList];
-    newProfilesList[index][name] = value;
-    setProfilesList(newProfilesList);
-
-    handleInputChange({
-      target: {
-        name: "socialProfiles",
-        value: newProfilesList,
-      },
-    });
-  };
-
-  const AddNewProfile = () => {
-    const newProfilesList = [
-      ...profilesList,
-      {
-        platform: "",
-        url: "",
-      },
-    ];
-    setProfilesList(newProfilesList);
-
-    handleInputChange({
-      target: {
-        name: "socialProfiles",
-        value: newProfilesList,
-      },
-    });
-  };
-
-  const RemoveProfile = () => {
-    const newProfilesList = profilesList.slice(0, -1);
-    setProfilesList(newProfilesList);
-
-    handleInputChange({
-      target: {
-        name: "socialProfiles",
-        value: newProfilesList,
-      },
-    });
-  };
-
-  const onSave = async (e: any) => {
-    e.preventDefault();
-
-    setIsLoading(true);
-
-    const result = await addSocialProfilesToResume(
-      params.id,
-      formData.socialProfiles
-    );
-
-    if (result.success) {
-      toast({
-        title: "Information saved.",
-        description: "Social profiles updated successfully.",
-        className: "bg-white",
-      });
-    } else {
-      toast({
-        title: "Uh Oh! Something went wrong.",
-        description: result?.error,
-        variant: "destructive",
-        className: "bg-white",
-      });
-    }
-
-    setIsLoading(false);
-  };
+const SocialProfilesForm = () => {
+  const field = useListField("socialProfiles", () => ({ platform: "portfolio", url: "" }));
 
   return (
-    <div className="p-5 shadow-lg rounded-lg border-t-primary-700 border-t-4 bg-white">
-      <h2 className="text-lg font-semibold leading-none tracking-tight">
-        Social & Coding Profiles
-      </h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Add your social media and coding profile links
-      </p>
-
-      <div className="mt-5">
-        {profilesList.map((profile: any, index: number) => {
-          const selectedPlatform = platformOptions.find(
-            (p) => p.value === profile.platform
-          );
-          const Icon = selectedPlatform?.icon || Globe;
-
+    <FormCard title="Links" hint="Paste a link and we'll recognise the site.">
+      <SortableList items={field.list} getId={(p) => p._id} onReorder={field.replace} className="space-y-2">
+        {(item, _i, handle) => {
+          const Icon = platformIcons[item.platform] ?? Globe;
           return (
-            <div
-              key={index}
-              className="border p-3 my-5 rounded-lg space-y-4"
-            >
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">
-                    Platform:
-                  </label>
-                  <Select
-                    value={profile.platform}
-                    onValueChange={(value) =>
-                      handleChange(index, "platform", value)
-                    }
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Select platform" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {platformOptions.map((option) => (
-                        <SelectItem
-                          key={option.value}
-                          value={option.value}
-                          className="flex items-center gap-2"
-                        >
-                          <option.icon className="h-4 w-4" />
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">URL:</label>
-                  <div className="flex items-center gap-2">
-                    <Icon className="h-5 w-5 text-gray-500" />
-                    <Input
-                      name="url"
-                      defaultValue={profile.url}
-                      onChange={(e) =>
-                        handleChange(index, "url", e.target.value)
-                      }
-                      className="no-focus"
-                      placeholder="Enter profile URL"
-                    />
-                  </div>
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-1.5 sm:flex-nowrap">
+              {handle}
+              <Icon className="mx-1 size-4 shrink-0 text-slate-500" />
+              <select
+                aria-label="Site"
+                value={item.platform || "portfolio"}
+                onChange={(e) => field.update(item._id, "platform", e.target.value)}
+                className="h-9 rounded-lg bg-transparent pr-1 text-sm text-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+              >
+                {Object.entries(PLATFORMS).map(([v, l]) => (
+                  <option key={v} value={v}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+              <input
+                aria-label="Link"
+                type="url"
+                value={item.url ?? ""}
+                placeholder="linkedin.com/in/you"
+                onChange={(e) => {
+                  const url = e.target.value;
+                  const guess = normalisePlatform("", url);
+                  const platform = guess !== "portfolio" ? guess : item.platform || "portfolio";
+                  field.set(item._id, { url, platform }, "url");
+                }}
+                className="h-9 min-w-[10rem] flex-1 rounded-lg bg-transparent px-2 text-sm placeholder:text-slate-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-slate-900/20"
+              />
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="size-8 shrink-0 text-slate-400 hover:text-red-600"
+                onClick={() => field.remove(item._id)}
+                aria-label="Delete link"
+              >
+                <X className="size-4" />
+              </Button>
             </div>
           );
-        })}
-      </div>
-
-      <div className="mt-3 flex gap-2 justify-between">
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={AddNewProfile}
-            className="text-primary"
-          >
-            <Plus className="size-4 mr-2" /> Add Profile
-          </Button>
-          <Button
-            variant="outline"
-            onClick={RemoveProfile}
-            className="text-primary"
-          >
-            <Minus className="size-4 mr-2" /> Remove
-          </Button>
-        </div>
-        <Button
-          disabled={isLoading}
-          onClick={onSave}
-          className="bg-primary-700 hover:bg-primary-800 text-white"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 size={20} className="animate-spin" /> &nbsp; Saving
-            </>
-          ) : (
-            "Save"
-          )}
-        </Button>
-      </div>
-    </div>
+        }}
+      </SortableList>
+      <Button variant="outline" size="sm" className="mt-4" onClick={() => field.add()}>
+        <Plus className="size-4" /> Add link
+      </Button>
+    </FormCard>
   );
 };
 

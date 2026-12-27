@@ -1,328 +1,144 @@
 "use client";
 
+import React, { useRef, useState } from "react";
+import { Plus, Wand2 } from "lucide-react";
 import RichTextEditor from "@/components/common/RichTextEditor";
+import AiSuggestions, { AiButton, Suggestion } from "@/components/common/AiSuggestions";
+import { SortableList } from "@/components/common/SortableList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
-import { generateExperienceDescription } from "@/lib/actions/gemini.actions";
-import { addExperienceToResume } from "@/lib/actions/resume.actions";
-import { useFormContext } from "@/lib/context/FormProvider";
-import { Brain, Loader2, Minus, Plus } from "lucide-react";
-import React, { useRef, useState } from "react";
+import { enhanceBullets, generateExperienceDescription } from "@/lib/actions/ai.actions";
+import { useFormContext, useListField } from "@/lib/context/FormProvider";
+import { formatDateRange, stripHtml } from "@/lib/resume/format";
+import { EntryCard, Field, FormCard, useRemoveWithUndo } from "../FormParts";
 
-const ExperienceForm = ({ params }: { params: { id: string } }) => {
+const empty = () => ({
+  title: "",
+  companyName: "",
+  city: "",
+  state: "",
+  startDate: "",
+  endDate: "",
+  workSummary: "",
+});
+
+const ExperienceForm = () => {
   const listRef = useRef<HTMLDivElement>(null);
-  const { formData, handleInputChange } = useFormContext();
-  const [isLoading, setIsLoading] = useState(false);
-  const [isAiLoading, setIsAiLoading] = useState(false);
-  const [aiGeneratedSummaryList, setAiGeneratedSummaryList] = useState(
-    [] as any
-  );
-  const [experienceList, setExperienceList] = useState(
-    formData?.experience.length > 0
-      ? formData?.experience
-      : [
-          {
-            title: "",
-            companyName: "",
-            city: "",
-            state: "",
-            startDate: "",
-            endDate: "",
-            workSummary: "",
-          },
-        ]
-  );
-  const [currentAiIndex, setCurrentAiIndex] = useState(
-    experienceList.length - 1
-  );
+  const { formData } = useFormContext();
+  const field = useListField("experience", empty);
+  const remove = useRemoveWithUndo(field, (item, i) => {
+    const now = (fieldRef.current.isBlank ? [] : fieldRef.current.list).slice();
+    now.splice(i, 0, item);
+    fieldRef.current.replace(now);
+  });
+  const fieldRef = useRef(field);
+  fieldRef.current = field;
+
+  const [added, setAdded] = useState<string | null>(null);
+  const [busy, setBusy] = useState<{ id: string; kind: "generate" | "enhance" } | null>(null);
+  const [result, setResult] = useState<{ id: string; title: string; items: Suggestion[] } | null>(null);
   const { toast } = useToast();
 
-  const handleChange = (index: number, event: any) => {
-    const newEntries = experienceList.slice();
-    const { name, value } = event.target;
-    newEntries[index][name] = value;
-    setExperienceList(newEntries);
+  const show = (id: string, title: string, items: Suggestion[]) => {
+    setResult({ id, title, items });
+    setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 100);
+  };
+  const fail = (title: string, description: string) => toast({ title, description, variant: "destructive" });
 
-    handleInputChange({
-      target: {
-        name: "experience",
-        value: newEntries,
-      },
+  const generate = async (exp: any) => {
+    if (!exp.title || !exp.companyName) return fail("Two details first", "Add the job title and company, then generate.");
+    setBusy({ id: exp._id, kind: "generate" });
+    const r = await generateExperienceDescription({
+      role: exp.title,
+      company: exp.companyName,
+      targetJobTitle: formData?.jobTitle,
+      notes: exp.workSummary,
     });
+    setBusy(null);
+    if (!r.success) return fail("AI unavailable", r.error);
+    show(exp._id, `Ideas for ${exp.title}. Keep only what you really did`, r.data.map((d) => ({ label: d.activity_level, content: d.description, html: true })));
   };
 
-  const AddNewExperience = () => {
-    const newEntries = [
-      ...experienceList,
-      {
-        title: "",
-        companyName: "",
-        city: "",
-        state: "",
-        startDate: "",
-        endDate: "",
-        workSummary: "",
-      },
-    ];
-    setExperienceList(newEntries);
-
-    handleInputChange({
-      target: {
-        name: "experience",
-        value: newEntries,
-      },
-    });
-  };
-
-  const RemoveExperience = () => {
-    const newEntries = experienceList.slice(0, -1);
-    setExperienceList(newEntries);
-
-    if (currentAiIndex > newEntries.length - 1) {
-      setCurrentAiIndex(newEntries.length - 1);
-    }
-
-    handleInputChange({
-      target: {
-        name: "experience",
-        value: newEntries,
-      },
-    });
-  };
-
-  const generateExperienceDescriptionFromAI = async (index: number) => {
-    if (
-      !formData?.experience[index]?.title ||
-      formData?.experience[index]?.title === "" ||
-      !formData?.experience[index]?.companyName ||
-      formData?.experience[index]?.companyName === ""
-    ) {
-      toast({
-        title: "Uh Oh! Something went wrong.",
-        description:
-          "Please enter the position title and company name to generate summary.",
-        variant: "destructive",
-        className: "bg-white border-2",
-      });
-
-      return;
-    }
-
-    setCurrentAiIndex(index);
-
-    setIsAiLoading(true);
-
-    const result = await generateExperienceDescription(
-      `${formData?.experience[index]?.title} at ${formData?.experience[index]?.companyName}`
-    );
-
-    setAiGeneratedSummaryList(result);
-
-    setIsAiLoading(false);
-
-    setTimeout(function () {
-      listRef?.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
-  };
-
-  const onSave = async (e: any) => {
-    e.preventDefault();
-
-    setIsLoading(true);
-
-    const result = await addExperienceToResume(params.id, formData.experience);
-
-    if (result.success) {
-      toast({
-        title: "Information saved.",
-        description: "Professional experience updated successfully.",
-        className: "bg-white",
-      });
-    } else {
-      toast({
-        title: "Uh Oh! Something went wrong.",
-        description: result?.error,
-        variant: "destructive",
-        className: "bg-white",
-      });
-    }
-
-    setIsLoading(false);
+  const enhance = async (exp: any) => {
+    if (stripHtml(exp.workSummary).length < 15) return fail("Nothing to improve yet", "Write a bullet point or two first.");
+    setBusy({ id: exp._id, kind: "enhance" });
+    const r = await enhanceBullets({ html: exp.workSummary, role: exp.title, targetJobTitle: formData?.jobTitle });
+    setBusy(null);
+    if (!r.success) return fail("AI unavailable", r.error);
+    show(exp._id, "Sharper version", [
+      { label: r.data.changes.slice(0, 2).join(" · ") || "Stronger wording", content: r.data.improved, html: true },
+    ]);
   };
 
   return (
     <div>
-      <div className="p-5 shadow-lg rounded-lg border-t-primary-700 border-t-4 bg-white">
-        <h2 className="text-lg font-semibold leading-none tracking-tight">
-          Professional Experience
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Add your previous job experiences
-        </p>
-
-        <div className="mt-5">
-          {experienceList.map((item: any, index: number) => (
-            <div key={index}>
-              <div className="grid grid-cols-2 gap-3 border p-3 my-5 rounded-lg">
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">
-                    Position Title:
-                  </label>
-                  <Input
-                    name="title"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.title}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">
-                    Company Name:
-                  </label>
-                  <Input
-                    name="companyName"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.companyName}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">City:</label>
-                  <Input
-                    name="city"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.city}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">State:</label>
-                  <Input
-                    name="state"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.state}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">
-                    Start Date:
-                  </label>
-                  <Input
-                    type="date"
-                    name="startDate"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.startDate}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-slate-700 font-semibold">
-                    End Date:
-                  </label>
-                  <Input
-                    type="date"
-                    name="endDate"
-                    onChange={(event) => handleChange(index, event)}
-                    defaultValue={item?.endDate}
-                    className="no-focus"
-                  />
-                </div>
-                <div className="col-span-2 space-y-2">
-                  <div className="flex justify-between items-end">
-                    <label className=" text-slate-700 font-semibold">
-                      Summary:
-                    </label>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        generateExperienceDescriptionFromAI(index);
-                      }}
-                      type="button"
-                      size="sm"
-                      className="border-primary text-primary flex gap-2"
-                      disabled={isAiLoading}
-                    >
-                      {isAiLoading && currentAiIndex === index ? (
-                        <Loader2 size={16} className="animate-spin" />
-                      ) : (
-                        <Brain className="h-4 w-4" />
-                      )}{" "}
-                      Generate from AI
-                    </Button>
+      <FormCard title="Experience" hint="Most recent first. Start each bullet with a verb and end with a result.">
+        <SortableList items={field.list} getId={(e) => e._id} onReorder={field.replace} className="space-y-3">
+          {(item, index, handle) => (
+            <EntryCard
+              id={item._id}
+              handle={handle}
+              title={item.title || item.companyName}
+              subtitle={[item.title && item.companyName, formatDateRange(item.startDate, item.endDate)].filter(Boolean).join(" · ")}
+              placeholder="New position"
+              defaultOpen={index === 0 || item._id === added}
+              onRemove={() => remove(item._id, "Position")}
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {[
+                  ["title", "Job title"],
+                  ["companyName", "Company"],
+                  ["city", "City"],
+                  ["state", "State or country"],
+                ].map(([name, label]) => (
+                  <Field key={name} label={label}>
+                    {(id) => <Input id={id} value={item[name] ?? ""} onChange={(e) => field.update(item._id, name, e.target.value)} />}
+                  </Field>
+                ))}
+                <Field label="Start">
+                  {(id) => (
+                    <Input id={id} type="month" value={(item.startDate ?? "").slice(0, 7)} onChange={(e) => field.update(item._id, "startDate", e.target.value)} />
+                  )}
+                </Field>
+                <Field label="End" hint="Leave empty if you still work here.">
+                  {(id) => (
+                    <Input id={id} type="month" value={(item.endDate ?? "").slice(0, 7)} onChange={(e) => field.update(item._id, "endDate", e.target.value)} />
+                  )}
+                </Field>
+                <div className="space-y-2 sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-700">Achievements</span>
+                    <div className="flex gap-2">
+                      <AiButton icon={<Wand2 className="size-3.5" />} loading={busy?.id === item._id && busy?.kind === "enhance"} disabled={!!busy} onClick={() => enhance(item)}>
+                        Improve mine
+                      </AiButton>
+                      <AiButton loading={busy?.id === item._id && busy?.kind === "generate"} disabled={!!busy} onClick={() => generate(item)}>
+                        Suggest
+                      </AiButton>
+                    </div>
                   </div>
-                  <RichTextEditor
-                    defaultValue={item?.workSummary || ""}
-                    onRichTextEditorChange={(value: string) =>
-                      handleChange(index, value)
-                    }
-                  />
+                  <RichTextEditor label="Achievements" value={item.workSummary || ""} onChange={(html) => field.update(item._id, "workSummary", html)} />
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 flex gap-2 justify-between">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              onClick={AddNewExperience}
-              className="text-primary"
-            >
-              <Plus className="size-4 mr-2" /> Add More
-            </Button>
-            <Button
-              variant="outline"
-              onClick={RemoveExperience}
-              className="text-primary"
-            >
-              <Minus className="size-4 mr-2" /> Remove
-            </Button>
-          </div>
-          <Button
-            disabled={isLoading}
-            onClick={onSave}
-            className="bg-primary-700 hover:bg-primary-800 text-white"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 size={20} className="animate-spin" /> &nbsp; Saving
-              </>
-            ) : (
-              "Save"
-            )}
-          </Button>
-        </div>
-      </div>
+            </EntryCard>
+          )}
+        </SortableList>
+        <Button variant="outline" size="sm" className="mt-4" onClick={() => setAdded(field.add())}>
+          <Plus className="size-4" /> Add position
+        </Button>
+      </FormCard>
 
-      {aiGeneratedSummaryList.length > 0 && (
-        <div className="my-5" ref={listRef}>
-          <h2 className="font-bold text-lg">Suggestions</h2>
-          {aiGeneratedSummaryList?.map((item: any, index: number) => (
-            <div
-              key={index}
-              onClick={() =>
-                handleChange(currentAiIndex, {
-                  target: { name: "workSummary", value: item?.description },
-                })
-              }
-              className={`p-5 shadow-lg my-4 rounded-lg border-t-2 ${
-                isAiLoading ? "cursor-not-allowed" : "cursor-pointer"
-              }`}
-              aria-disabled={isAiLoading}
-            >
-              <h2 className="font-semibold my-1 text-primary text-gray-800">
-                Level: {item?.activity_level}
-              </h2>
-              <p className="text-justify text-gray-600">{item?.description}</p>
-            </div>
-          ))}
-        </div>
-      )}
+      <AiSuggestions
+        ref={listRef}
+        title={result?.title}
+        items={result?.items ?? []}
+        onPick={(s) => {
+          field.update(result!.id, "workSummary", s.content);
+          setResult(null);
+        }}
+        onClose={() => setResult(null)}
+      />
     </div>
   );
 };

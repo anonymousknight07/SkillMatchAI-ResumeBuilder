@@ -1,40 +1,35 @@
-import FinalResumeView from "@/components/layout/ResumeView";
-import React from "react";
+import React, { cache } from "react";
 import { Metadata } from "next";
-import {
-  checkResumeOwnership,
-  fetchResume,
-} from "@/lib/actions/resume.actions";
+import { notFound } from "next/navigation";
 import { currentUser } from "@clerk/nextjs/server";
+import FinalResumeView from "@/components/layout/ResumeView";
+import { checkResumeOwnership, fetchResume } from "@/lib/actions/resume.actions";
 
-export async function generateMetadata({
-  params,
-}: {
-  params: { id: string };
-}): Promise<Metadata> {
-  const data = await fetchResume(params.id);
-  const resume = JSON.parse(data || "{}");
-
-  if (resume?.firstName === undefined && resume?.lastName === undefined) {
-    return {
-      title: "Skill Match AI - AI-Powered Professional Resume Creator",
-      description:
-        "Easily craft a standout professional resume with Skill Match’s AI-driven Resume Builder. With just a few clicks, generate a personalized and polished resume that highlights your skills and experience.",
-    };
+/** Null means there is no such resume. Any other failure goes to the error page. */
+const load = cache(async (id: string) => {
+  try {
+    return JSON.parse(await fetchResume(id));
+  } catch (e: any) {
+    if (String(e?.message).includes("Resume not found")) return null;
+    throw e;
   }
+});
 
+export async function generateMetadata({ params }: { params: { id: string } }): Promise<Metadata> {
+  const resume = await load(params.id).catch(() => null);
+  const name = [resume?.firstName, resume?.lastName].filter(Boolean).join(" ");
   return {
-    title: `${resume?.firstName}${resume?.firstName && " "}
-    ${resume?.lastName}${resume?.lastName && " "}- SkillMatch AI Resume Builder`,
-    description: `${resume?.firstName} ${resume?.lastName}'s Resume. Powered by Skill Match AI Resume Builder.`,
+    title: name ? `${name} — Resume` : "Resume — SkillMatch",
+    description: name ? `${name}'s resume, made with SkillMatch.` : "A resume made with SkillMatch.",
+    robots: { index: false }, // personal data: only people with the link should find it
   };
 }
 
 const MyResume = async ({ params }: { params: { id: string } }) => {
+  if (!(await load(params.id))) notFound();
   const user = await currentUser();
-  const isResumeOwner = await checkResumeOwnership(user?.id || "", params.id);
-
-  return <FinalResumeView params={params} isOwnerView={isResumeOwner} />;
+  const isOwner = await checkResumeOwnership(user?.id || "", params.id);
+  return <FinalResumeView params={params} isOwnerView={isOwner} />;
 };
 
 export default MyResume;

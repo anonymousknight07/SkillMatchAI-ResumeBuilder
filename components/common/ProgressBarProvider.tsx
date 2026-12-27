@@ -11,8 +11,8 @@ const Providers: React.FC<ProvidersProps> = ({ children }) => {
   return (
     <>
       <ProgressBar
-        height="4px"
-        color="#2e90fa"
+        height="2px"
+        color="#b07a3d"
         options={{ showSpinner: false }}
         shallowRouting
       />

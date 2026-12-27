@@ -1,172 +1,70 @@
 "use client";
 
+import React, { useRef, useState } from "react";
+import { Plus } from "lucide-react";
+import RichTextEditor from "@/components/common/RichTextEditor";
+import { SortableList } from "@/components/common/SortableList";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/components/ui/use-toast";
-import { addCustomSectionToResume } from "@/lib/actions/resume.actions";
-import { useFormContext } from "@/lib/context/FormProvider";
-import { Loader2, Minus, Plus } from "lucide-react";
-import React, { useState } from "react";
-import RichTextEditor from "@/components/common/RichTextEditor";
+import { useListField } from "@/lib/context/FormProvider";
+import { stripHtml } from "@/lib/resume/format";
+import { EntryCard, Field, FormCard, useRemoveWithUndo } from "../FormParts";
 
-const CustomSectionsForm = ({ params }: { params: { id: string } }) => {
-  const { formData, handleInputChange } = useFormContext();
-  const [isLoading, setIsLoading] = useState(false);
-  const [customSectionsList, setCustomSectionsList] = useState(
-    formData?.customSections?.length > 0
-      ? formData.customSections
-      : [
-          {
-            title: "",
-            content: "",
-          },
-        ]
-  );
-  const { toast } = useToast();
+const IDEAS = ["Projects", "Certifications", "Languages", "Awards", "Volunteering", "Publications"];
 
-  const handleChange = (index: number, name: string, value: any) => {
-    const newSectionsList = [...customSectionsList];
-    newSectionsList[index][name] = value;
-    setCustomSectionsList(newSectionsList);
+const CustomSectionsForm = () => {
+  const field = useListField("customSections", () => ({ title: "", content: "" }));
+  const fieldRef = useRef(field);
+  fieldRef.current = field;
+  const remove = useRemoveWithUndo(field, (item, i) => {
+    const now = (fieldRef.current.isBlank ? [] : fieldRef.current.list).slice();
+    now.splice(i, 0, item);
+    fieldRef.current.replace(now);
+  });
+  const [added, setAdded] = useState<string | null>(null);
 
-    handleInputChange({
-      target: {
-        name: "customSections",
-        value: newSectionsList,
-      },
-    });
-  };
-
-  const AddNewSection = () => {
-    const newSectionsList = [
-      ...customSectionsList,
-      {
-        title: "",
-        content: "",
-      },
-    ];
-    setCustomSectionsList(newSectionsList);
-
-    handleInputChange({
-      target: {
-        name: "customSections",
-        value: newSectionsList,
-      },
-    });
-  };
-
-  const RemoveSection = () => {
-    const newSectionsList = customSectionsList.slice(0, -1);
-    setCustomSectionsList(newSectionsList);
-
-    handleInputChange({
-      target: {
-        name: "customSections",
-        value: newSectionsList,
-      },
-    });
-  };
-
-  const onSave = async (e: any) => {
-    e.preventDefault();
-
-    setIsLoading(true);
-
-    const result = await addCustomSectionToResume(
-      params.id,
-      formData.customSections
-    );
-
-    if (result.success) {
-      toast({
-        title: "Information saved.",
-        description: "Custom sections updated successfully.",
-        className: "bg-white",
-      });
-    } else {
-      toast({
-        title: "Uh Oh! Something went wrong.",
-        description: result?.error,
-        variant: "destructive",
-        className: "bg-white",
-      });
-    }
-
-    setIsLoading(false);
-  };
+  const sections = field.isBlank ? [] : field.list;
+  const used = new Set(sections.map((s) => String(s.title ?? "").toLowerCase()));
+  const add = (title = "") => setAdded(field.addMany([{ title }])[0]);
 
   return (
-    <div className="p-5 shadow-lg rounded-lg border-t-primary-700 border-t-4 bg-white">
-      <h2 className="text-lg font-semibold leading-none tracking-tight">
-        Custom Sections
-      </h2>
-      <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        Add additional sections to your resume
-      </p>
-
-      <div className="mt-5">
-        {customSectionsList.map((section: any, index: number) => (
-          <div
-            key={index}
-            className="border p-3 my-5 rounded-lg space-y-4"
+    <FormCard title="Extra sections" hint="Anything else that helps your case. A section shows once it has a title and content.">
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {IDEAS.filter((i) => !used.has(i.toLowerCase())).map((i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => add(i)}
+            className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs text-slate-700 transition-colors hover:border-slate-900 hover:text-slate-900"
           >
-            <div className="space-y-2">
-              <label className="text-slate-700 font-semibold">
-                Section Title:
-              </label>
-              <Input
-                name="title"
-                defaultValue={section.title}
-                onChange={(e) => handleChange(index, "title", e.target.value)}
-                className="no-focus"
-                placeholder="e.g., Certifications, Awards, Publications"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="text-slate-700 font-semibold">Content:</label>
-              <RichTextEditor
-                defaultValue={section.content}
-                onRichTextEditorChange={(value) =>
-                  handleChange(index, "content", value.target.value)
-                }
-              />
-            </div>
-          </div>
+            + {i}
+          </button>
         ))}
       </div>
-
-      <div className="mt-3 flex gap-2 justify-between">
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={AddNewSection}
-            className="text-primary"
+      <SortableList items={sections} getId={(s) => s._id} onReorder={field.replace} className="space-y-3">
+        {(item, index, handle) => (
+          <EntryCard
+            id={item._id}
+            handle={handle}
+            title={item.title}
+            subtitle={stripHtml(item.content).split("\n")[0]}
+            placeholder="New section"
+            defaultOpen={index === 0 || item._id === added}
+            onRemove={() => remove(item._id, "Section")}
           >
-            <Plus className="size-4 mr-2" /> Add Section
-          </Button>
-          <Button
-            variant="outline"
-            onClick={RemoveSection}
-            className="text-primary"
-          >
-            <Minus className="size-4 mr-2" /> Remove
-          </Button>
-        </div>
-        <Button
-          disabled={isLoading}
-          onClick={onSave}
-          className="bg-primary-700 hover:bg-primary-800 text-white"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 size={20} className="animate-spin" /> &nbsp; Saving
-            </>
-          ) : (
-            "Save"
-          )}
-        </Button>
-      </div>
-    </div>
+            <div className="space-y-4">
+              <Field label="Section title">
+                {(id) => <Input id={id} value={item.title ?? ""} onChange={(e) => field.update(item._id, "title", e.target.value)} />}
+              </Field>
+              <RichTextEditor label="Section content" value={item.content || ""} onChange={(html) => field.update(item._id, "content", html)} />
+            </div>
+          </EntryCard>
+        )}
+      </SortableList>
+      <Button variant="outline" size="sm" className="mt-4" onClick={() => add()}>
+        <Plus className="size-4" /> Add your own
+      </Button>
+    </FormCard>
   );
 };
 

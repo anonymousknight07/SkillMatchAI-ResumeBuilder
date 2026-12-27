@@ -1,166 +1,80 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import React, { useRef, useState } from "react";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/components/ui/use-toast";
-import { generateSummary } from "@/lib/actions/gemini.actions";
-import { updateResume } from "@/lib/actions/resume.actions";
+import { generateSummary } from "@/lib/actions/ai.actions";
 import { useFormContext } from "@/lib/context/FormProvider";
-import { Brain, Loader2 } from "lucide-react";
-import React, { useRef, useState } from "react";
+import { resumeToPlainText } from "@/lib/resume/format";
+import AiSuggestions, { AiButton, Suggestion } from "@/components/common/AiSuggestions";
+import { Field, FormCard } from "../FormParts";
 
-const SummaryForm = ({ params }: { params: { id: string } }) => {
+const SummaryForm = () => {
   const listRef = useRef<HTMLDivElement>(null);
-  const { formData, handleInputChange } = useFormContext();
-  const [summary, setSummary] = useState(formData?.summary || "");
-  const [isLoading, setIsLoading] = useState(false);
-  const [isAiLoading, setIsAiLoading] = useState(false);
-  const [aiGeneratedSummaryList, setAiGeneratedSummaryList] = useState(
-    [] as any
-  );
+  const { formData, setFields } = useFormContext();
+  const [busy, setBusy] = useState(false);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
   const { toast } = useToast();
 
-  const handleSummaryChange = (e: any) => {
-    const newSummary = e.target.value;
-    setSummary(newSummary);
+  const summary: string = formData?.summary || "";
+  const words = summary.split(/\s+/).filter(Boolean).length;
+  const good = words >= 30 && words <= 90;
 
-    handleInputChange({
-      target: {
-        name: "summary",
-        value: newSummary,
-      },
+  const generate = async () => {
+    setBusy(true);
+    const result = await generateSummary({
+      jobTitle: formData?.jobTitle,
+      resumeText: resumeToPlainText({ ...formData, summary: "" }),
     });
-  };
-
-  const generateSummaryFromAI = async () => {
-    setIsAiLoading(true);
-
-    const result = await generateSummary(formData?.jobTitle);
-
-    setAiGeneratedSummaryList(result);
-
-    setIsAiLoading(false);
-
-    setTimeout(function () {
-      listRef?.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
-  };
-
-  const onSave = async (e: any) => {
-    e.preventDefault();
-
-    setIsLoading(true);
-
-    const updates = {
-      summary: formData?.summary,
-    };
-
-    const result = await updateResume({
-      resumeId: params.id,
-      updates: updates,
-    });
-
-    if (result.success) {
-      toast({
-        title: "Information saved.",
-        description: "Summary updated successfully.",
-        className: "bg-white",
-      });
-    } else {
-      toast({
-        title: "Uh Oh! Something went wrong.",
-        description: result?.error,
-        variant: "destructive",
-        className: "bg-white",
-      });
+    setBusy(false);
+    if (!result.success) {
+      toast({ title: "AI unavailable", description: result.error, variant: "destructive" });
+      return;
     }
-
-    setIsLoading(false);
+    setSuggestions(result.data.map((s) => ({ label: s.experience_level, content: s.summary })));
+    setTimeout(() => listRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }), 100);
   };
 
   return (
     <div>
-      <div className="p-5 shadow-lg rounded-lg border-t-primary-700 border-t-4 bg-white">
-        <h2 className="text-lg font-semibold leading-none tracking-tight">
-          Summary
-        </h2>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Add summary about your job
-        </p>
-
-        <form className="mt-5 space-y-2" onSubmit={onSave}>
-          <div className="flex justify-between items-end">
-            <label className=" text-slate-700 font-semibold">Summary:</label>
-            <Button
-              variant="outline"
-              onClick={() => {
-                generateSummaryFromAI();
-              }}
-              type="button"
-              size="sm"
-              className="border-primary text-primary flex gap-2"
-              disabled={isAiLoading}
-            >
-              {isAiLoading ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <Brain className="h-4 w-4" />
-              )}{" "}
-              Generate from AI
-            </Button>
+      <FormCard
+        title="Summary"
+        hint="Two to four sentences: who you are, what you do best, what you bring."
+        action={<AiButton loading={busy} onClick={generate} />}
+      >
+        <Field label="Your summary">
+          {(id) => (
+            <Textarea
+              id={id}
+              className="min-h-[11em] leading-relaxed"
+              value={summary}
+              onChange={(e) => setFields({ summary: e.target.value })}
+              placeholder="Full-stack engineer with 5 years building fintech products…"
+            />
+          )}
+        </Field>
+        <div className="mt-3 flex items-center gap-3">
+          <div className="relative h-1 flex-1 rounded-full bg-slate-100">
+            {/* Shaded range marks the ideal 30–90 words on a 0–120 scale. */}
+            <span className="absolute inset-y-0 left-1/4 w-1/2 rounded-full bg-slate-200" />
+            <span
+              className={`absolute inset-y-0 left-0 rounded-full transition-[width] ${good ? "bg-emerald-600" : "bg-amber-500"}`}
+              style={{ width: `${Math.min(100, (words / 120) * 100)}%` }}
+            />
           </div>
-          <Textarea
-            className="no-focus min-h-[10em]"
-            required
-            value={summary}
-            onChange={handleSummaryChange}
-            defaultValue={formData?.summary || ""}
-          />
-          <div className="flex justify-end">
-            <Button
-              className="mt-3 bg-primary-700 hover:bg-primary-800 text-white"
-              type="submit"
-              disabled={isLoading}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 size={20} className="animate-spin" /> &nbsp; Saving
-                </>
-              ) : (
-                "Save"
-              )}
-            </Button>
-          </div>
-        </form>
-      </div>
-
-      {aiGeneratedSummaryList.length > 0 && (
-        <div className="my-5" ref={listRef}>
-          <h2 className="font-bold text-lg">Suggestions</h2>
-          {aiGeneratedSummaryList?.map((item: any, index: number) => (
-            <div
-              key={index}
-              onClick={() =>
-                handleSummaryChange({
-                  target: { name: "summary", value: item?.summary },
-                })
-              }
-              className={`p-5 shadow-lg my-4 rounded-lg border-t-2 ${
-                isAiLoading ? "cursor-not-allowed" : "cursor-pointer"
-              }`}
-              aria-disabled={isAiLoading}
-            >
-              <h2 className="font-semibold my-1 text-primary text-gray-800">
-                Level: {item?.experience_level}
-              </h2>
-              <p className="text-justify text-gray-600">{item?.summary}</p>
-            </div>
-          ))}
+          <span className="text-xs tabular-nums text-slate-500">
+            {words} words {good ? "· good length" : "· aim for 30–90"}
+          </span>
         </div>
-      )}
+      </FormCard>
+
+      <AiSuggestions
+        ref={listRef}
+        items={suggestions}
+        disabled={busy}
+        onPick={(s) => setFields({ summary: s.content }, "summary:ai")}
+        onClose={() => setSuggestions([])}
+      />
     </div>
   );
 };
